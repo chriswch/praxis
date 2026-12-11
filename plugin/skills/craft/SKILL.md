@@ -157,6 +157,7 @@ The same as Review, over the whole branch; the brief adds the requirements. `wf 
    - the Assumed decisions;
    - unverified assumptions, and candidates in `## Approach` that a settled decision ruled out;
    - dismissed findings;
+   - problems found along the way that the feature does not need (rule 4);
    - the feature review's round-3 findings and what you did, noting those fixes were not reviewed again;
    - tests changed after freeze, from the `changed_after_freeze` lines;
    - changes to the repo taste;
