@@ -40,7 +40,7 @@ Check     every inline comment sits on a line its PR adds
 Publish   on your word: one branch per PR, stacked PRs, comments
 ```
 
-- **One PR per concern.** Each pull request is one commit with one concern, split by kind of change (tidying, schema change, behavior, cleanup), never by architecture layer.
+- **One PR per concern.** Each pull request is one commit with one concern, split by kind of change (tidying, schema change, behavior, cleanup), never by architecture layer, except for a part such as a worker or a frontend that must deploy first.
 - **Disclosed test edits.** Before a behavior PR's code is written, its tests are frozen. If the PR changes them afterwards, the final message says so.
 - **Local commits only.** Nothing leaves your machine until you ask for it, and Praxis never merges.
 
