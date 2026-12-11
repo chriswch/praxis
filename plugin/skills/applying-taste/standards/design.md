@@ -18,6 +18,7 @@ These rules hold in any language and framework.
 - Entry points (HTTP handlers, CLI commands, jobs, message consumers) stay thin: they read the input, call one business operation, and shape the output.
 - Each business operation lives in one place. Its business rules never read transport details such as request objects, params, or headers.
 - The business operation owns its transaction: it decides what must succeed or fail together. The request lifecycle, middleware, and dependency wiring never decide it.
+- Code reaches an external system (an HTTP API, a vendor SDK, a message broker) only through a gateway written for what its callers need, from the first call. The gateway holds how to reach that system and the translation between its concepts and the project's, for requests, responses, and errors; business rules live in its callers.
 - A business rule that both a backend and a frontend need is computed once, by the backend, and returned as one field named for exactly what it checks. A value only the display needs is derived by the frontend from the raw data. The backend never returns a list of conclusions prepared for a screen.
 - Delete what nothing calls, with its tests. A caller outside the repository, or an old client still running during a rolling deploy, still counts: keep the interface until its last caller is gone. A class or method that only a one-off script calls does not stay in the application: its logic goes in the script, even when scripts then repeat a little.
 - A fix or a refactor keeps the behavior users can observe, and the timing of its side effects, unless that change is what was asked for.
@@ -28,14 +29,16 @@ These rules hold in any language and framework.
 - Verbs that mean create, read, update, or delete name only those operations.
 - A name states its unit or format (`_days`, `_twd`, `ratio` for 0 to 1) and covers everything the thing does, not only its most common use.
 - A concept that belongs to an external system keeps that system's official name.
+- Names, test names, and comments carry no label from a ticket or a plan (`ABC-123`, `AC 1`, `S-001`): people read the code without the ticket. Name the rule the label stands for.
 
 ## Errors
 
-- Handle only failures known to happen: one seen in an incident or in the logs, a known bug, or behavior the vendor's documentation states. A speculative failure gets no handling; the PR description notes it as "when X happens, add Y".
-- Three rules always hold, because their failures are known:
+- Handle only failures known to happen: one seen in an incident or in the logs, a known bug, or behavior the vendor's documentation states. A speculative failure gets no handling: let it reach the project's error reporting, so a log or an alert shows when it happens, and note it in the PR description as "when X happens, add Y".
+- These rules always hold, because their failures are known:
   - data never crosses tenants: in a multi-tenant system, every read and write is scoped to its tenant;
   - credentials never reach a log;
-  - no transaction stays open across a call to an external system.
+  - no transaction stays open across a call to an external system;
+  - each entry point checks every request it receives against the business rules, even a field the client already checks, and rejects what they do not allow, including values and combinations no screen sends: any client, an agent included, can call it directly.
 - No silent fallback, and no defensive patch around data an upstream caller should have provided.
 - Before deleting a fallback branch, prove in production that the data or configuration it covers for no longer exists.
 - Reading data from an external system maps unknown values to an explicit unknown. Writing stays strict.

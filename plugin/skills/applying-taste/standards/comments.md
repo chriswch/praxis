@@ -8,10 +8,10 @@
   - a summary that restates a class or method name;
   - step-by-step narration ("1) … 2) … 3) …");
   - usage guidance for callers ("for batches, use X instead");
-  - history, regressions, or ticket numbers ("before ABC-1234 this returned nil"): they go in the commit message or the test name;
+  - history, incidents, or regressions ("before ABC-1234 this returned nil", "added after the March outage"): they go in the commit message, and a comment that is still needed describes the situation the code prevents;
   - why another approach was not used, or why the code follows a convention: it goes in an inline comment on that line in the PR;
   - a reason the code already shows ("the flow is long, so the TTL is longer");
-  - a fact that goes stale when the code changes ("failures are only logged, so later…");
+  - a fact that goes stale when the code changes ("failures are only logged, so later…", "one of the five gateways");
   - a class-level comment that lists the API endpoint each step calls;
   - decision records, dates, or experiment notes ("decided on 2026-09-03", "verified to build");
   - a claim about an external API's behavior without an official source: look it up in the official documentation, and delete the claim if you find none.
