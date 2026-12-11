@@ -1,6 +1,6 @@
 # Developing Praxis
 
-Praxis ships as one plugin, `plugin/`, with two skills: the workflow, `plugin/skills/craft/`, with its script `scripts/wf.py`; and the standards, git rules, and voice it follows, `plugin/skills/applying-taste/`.
+Praxis ships as one plugin, `plugin/`: the workflow, `plugin/skills/craft/`, with its script `scripts/wf.py`; and the standards, git rules, and voice it follows, `plugin/skills/applying-taste/`.
 
 Each behavior is written down in exactly one place:
 - `SKILL.md` says what the agent does.
@@ -76,7 +76,7 @@ Ask in order; the first "yes" decides where new content goes.
 2. **Is it a team convention for one repository?** Then it goes in that repository's standards documents, or in its `AGENTS.md`/`CLAUDE.md` if it has none.
 3. **Is it a one-line decision for one repository?** Then it goes in that repository's `.praxis/taste.md`.
 4. **Does it change how the workflow runs?** Then it goes in `SKILL.md`. A deterministic check goes in `wf.py`.
-5. **Is it a code rule that holds in any language and framework?** Then it goes in the matching `plugin/skills/applying-taste/standards/<topic>.md`. A new topic gets its own file, one row in the file table in applying-taste's `SKILL.md`, and one row in the standards table in craft's `SKILL.md`: file, steps, what it applies to. `wf` gives the reviewer every `skills/*/standards/*.md`.
+5. **Is it a code rule that holds in any language and framework?** Then it goes in the matching `plugin/skills/applying-taste/standards/<topic>.md`. A new topic gets its own file, and is named in applying-taste's `description` and file table, in craft's standards table (file, steps, what it applies to), and in README's list of what the standards cover. `wf` gives the reviewer every `skills/*/standards/*.md`.
 6. **Is it about how the text published with a PR reads?** Then it goes in `plugin/skills/applying-taste/references/voice.md`. The reviewer never gets `references/`.
 7. **Is it about how changes are committed, integrated, or published?** Then it goes in `plugin/skills/applying-taste/references/git.md`.
 8. **Is it also needed outside a run, after you have asked an agent for the same job twice?** Then it becomes a new skill, `plugin/skills/<gerund-object>/`.
@@ -85,3 +85,14 @@ Ask in order; the first "yes" decides where new content goes.
    - Add a line to the workflow's `SKILL.md` that names the step that reads it.
 
 Skill names are permanent once released: a plugin has no migration path for renaming a skill.
+
+## Writing a rule
+
+Every standards file is read whole at each step that uses it, and by every reviewer, so each line has to earn its place.
+
+- **Add a rule only when it is already in use:** the maintainer applies it in review or in their own changes, or a run went wrong without it. A rule found only in a book waits.
+- **One point, one place.** Search `standards/` and `references/` for a rule on the same point first, and change that rule instead of adding a second.
+- **A rule about code, tests, or comments goes in `standards/`,** even when it also concerns commits or PR text, so the reviewer can quote it.
+- **One instruction per bullet, in plain words.** Add the failure it prevents only where the rule would look arbitrary without it, and an example only where the words alone are ambiguous.
+- **Use the established term when there is one** (gateway, characterization test), and name no author or book.
+- **Leave out what goes stale:** counts ("the five gateways"), dates, versions, incidents, ticket keys. The source and the reasoning go in the commit message.
