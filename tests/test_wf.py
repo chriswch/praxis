@@ -470,7 +470,7 @@ class ReviewTest(WfTestCase):
         self.p.commit_pr("01-pay", "Pay by card", test="pay")
         self.p.wf("next")
 
-    def test_brief_lists_the_worktree_range_pr_files_and_rule_files_in_priority_order(self):
+    def test_brief_lists_the_worktree_range_change_notes_and_rule_files_in_priority_order(self):
         repo_taste = self.p.write(".praxis/taste.md", "- Prefer plain functions\n")
         agents = self.p.write("AGENTS.md", "Team rules\n", root=self.p.worktree)
         head = self.p.head()
@@ -487,24 +487,17 @@ class ReviewTest(WfTestCase):
         self.assertEqual(order, sorted(order))
         self.assertNotIn("## Requirements", brief)
 
-    def test_brief_lists_each_prs_inline_comments_and_pr_comment_after_its_description(self):
-        description = self.p.feature_dir / "prs" / "01-pay.md"
-        inline = self.p.write("prs/01-pay.inline.json", "[]", root=self.p.feature_dir)
-        comment = self.p.write("prs/01-pay.comment.md", "Run it.\n", root=self.p.feature_dir)
+    def test_brief_leaves_out_the_pr_rules_and_the_git_rules(self):
+        skills = WF.parents[2]
+        references = sorted(skills.glob("*/references"))
+        self.assertEqual([path.parent.name for path in references], ["applying-taste"])
+        pr_rules = skills / "writing-pull-requests"
+        self.assertTrue(pr_rules.is_dir())
 
         brief = self.p.wf("review").stdout
 
-        order = [brief.index(f"- {path}\n") for path in (description, inline, comment)]
-        self.assertEqual(order, sorted(order))
-
-    def test_brief_leaves_out_the_voice_and_the_git_rules(self):
-        references = WF.parents[2] / "applying-taste" / "references"
-        self.assertTrue((references / "voice.md").is_file())
-        self.assertTrue((references / "git.md").is_file())
-
-        brief = self.p.wf("review").stdout
-
-        self.assertNotIn(str(references), brief)
+        for path in (*references, pr_rules):
+            self.assertNotIn(str(path), brief)
 
     def test_story_range_holds_only_this_storys_prs(self):
         self.p.wf("review")
@@ -716,134 +709,6 @@ class AfterDoneTest(WfTestCase):
         out = self.p.wf("next").stdout
         self.assertIn("step: done", out)
         self.assertIn("changed_after_freeze: 01-pay.md tests/pay_test.sh", out)
-
-
-class PublishTest(WfTestCase):
-    def setUp(self):
-        super().setUp()
-        bin_dir = self.tmp / "bin"
-        bin_dir.mkdir()
-        gh = bin_dir / "gh"
-        gh.write_text(
-            "#!/usr/bin/env python3\n"
-            "import json, os, sys\n"
-            "args = sys.argv[1:]\n"
-            "if args[:2] == ['repo', 'view']:\n"
-            "    sys.exit(int(os.environ.get('GH_REPO_VIEW_EXIT', '0')))\n"
-            "path = os.environ['GH_LOG']\n"
-            "opened = sum(line.startswith('{\"args\": [\"pr\", \"create\"') for line in open(path)) if os.path.exists(path) else 0\n"
-            "call = {'args': args}\n"
-            "if '--body-file' in args:\n"
-            "    call['body'] = open(args[args.index('--body-file') + 1]).read()\n"
-            "if '--input' in args:\n"
-            "    call['input'] = json.load(sys.stdin)\n"
-            "with open(path, 'a') as log:\n"
-            "    log.write(json.dumps(call) + '\\n')\n"
-            "if args[:2] == ['pr', 'create']:\n"
-            "    print(f'https://github.example/o/r/pull/{10 + opened}')\n"
-        )
-        gh.chmod(0o755)
-        self.gh_log = self.tmp / "gh.log"
-        self.p.env["PATH"] = f"{bin_dir}{os.pathsep}{self.p.env['PATH']}"
-        self.p.env["GH_LOG"] = str(self.gh_log)
-
-    def finish_two_prs(self):
-        self.p.to_build()
-        self.p.commit_pr("01-pay", "Pay by card", test="pay")
-        first = self.p.head()
-        self.p.commit_pr("02-refund", "Refund", test="refund")
-        second = self.p.head()
-        self.p.finish_story()
-        self.p.wf("review")
-        self.p.wf("next")
-        return first, second
-
-    def test_publish_pushes_the_named_branch_for_each_pr_and_stacks_the_prs(self):
-        first, second = self.finish_two_prs()
-
-        out = self.p.wf("publish", "feature/KEY-1/pay", "feature/KEY-1/refund").stdout
-
-        remote = self.p.git(self.p.main, "ls-remote", str(self.p.origin))
-        self.assertIn(f"{first}\trefs/heads/feature/KEY-1/pay", remote)
-        self.assertIn(f"{second}\trefs/heads/feature/KEY-1/refund", remote)
-        calls = [json.loads(line) for line in self.gh_log.read_text().splitlines()]
-        self.assertEqual([call["args"][call["args"].index("--base") + 1] for call in calls], ["main", "feature/KEY-1/pay"])
-        self.assertEqual(calls[0]["args"][calls[0]["args"].index("--title") + 1], "Pay by card")
-        self.assertEqual(calls[0]["body"], "Why and what.\n")
-        self.assertIn("https://github.example/o/r/pull/11", out)
-
-    def test_publish_opens_draft_prs_when_asked(self):
-        self.finish_two_prs()
-
-        self.p.wf("publish", "--draft", "feature/KEY-1/pay", "feature/KEY-1/refund")
-
-        calls = [json.loads(line) for line in self.gh_log.read_text().splitlines()]
-        self.assertEqual(["--draft" in call["args"] for call in calls], [True, True])
-
-    def test_publish_posts_each_inline_comment_on_its_line_in_its_prs_commit(self):
-        first, _ = self.finish_two_prs()
-        comment = {"path": "src/app.txt", "line": 1, "body": "Why this line."}
-        self.p.write("prs/01-pay.inline.json", json.dumps([comment]), root=self.p.feature_dir)
-
-        self.p.wf("publish", "feature/KEY-1/pay", "feature/KEY-1/refund")
-
-        calls = [json.loads(line) for line in self.gh_log.read_text().splitlines()]
-        posted = [call for call in calls if call["args"][0] == "api"]
-        self.assertEqual(len(posted), 1)
-        self.assertIn("repos/{owner}/{repo}/pulls/10/comments", posted[0]["args"])
-        self.assertEqual(posted[0]["input"], {**comment, "commit_id": first, "side": "RIGHT"})
-
-    def test_publish_posts_the_pr_comment_on_its_pr(self):
-        self.finish_two_prs()
-        self.p.write("prs/02-refund.comment.md", "Run the backfill.\n", root=self.p.feature_dir)
-
-        self.p.wf("publish", "feature/KEY-1/pay", "feature/KEY-1/refund")
-
-        calls = [json.loads(line) for line in self.gh_log.read_text().splitlines()]
-        posted = [(call["args"][2], call["body"]) for call in calls if call["args"][:2] == ["pr", "comment"]]
-        self.assertEqual(posted, [("https://github.example/o/r/pull/11", "Run the backfill.\n")])
-
-    def test_publish_refuses_an_inline_comment_off_the_lines_its_pr_adds_before_pushing(self):
-        self.finish_two_prs()
-        for text in (
-            '[{"path": "src/app.txt", "line": 2, "body": "Why."}]',
-            '[{"path": "README.md", "line": 1, "body": "Why."}]',
-            '[{"path": "src/app.txt", "body": "Why."}]',
-            "not json",
-        ):
-            with self.subTest(text=text):
-                self.p.write("prs/01-pay.inline.json", text, root=self.p.feature_dir)
-
-                result = self.p.wf("publish", "feature/KEY-1/pay", "feature/KEY-1/refund", check=False)
-
-                self.assertEqual(result.returncode, 1)
-                self.assertIn("01-pay.inline.json", result.stderr)
-                self.assertEqual(self.p.git(self.p.main, "ls-remote", "--heads", str(self.p.origin)).count("refs/heads/"), 1)
-
-    def test_publish_refuses_before_pushing_when_gh_cannot_open_the_repository(self):
-        self.finish_two_prs()
-        self.p.env["GH_REPO_VIEW_EXIT"] = "1"
-
-        result = self.p.wf("publish", "feature/KEY-1/pay", "feature/KEY-1/refund", check=False)
-
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("gh", result.stderr)
-        self.assertEqual(self.p.git(self.p.main, "ls-remote", "--heads", str(self.p.origin)).count("refs/heads/"), 1)
-
-    def test_publish_refuses_branch_names_that_do_not_fit_the_prs_before_pushing(self):
-        self.finish_two_prs()
-        for names in (
-            ["feature/KEY-1/pay"],
-            ["feature/KEY-1/pay", "feature/KEY-1/pay"],
-            ["feature/KEY-1/pay", "bad..name"],
-            ["main", "feature/KEY-1/refund"],
-            ["feature/KEY-1", "feature/KEY-1/refund"],
-        ):
-            with self.subTest(names=names):
-                result = self.p.wf("publish", *names, check=False)
-
-                self.assertEqual(result.returncode, 1)
-                self.assertEqual(self.p.git(self.p.main, "ls-remote", "--heads", str(self.p.origin)).count("refs/heads/"), 1)
 
 
 if __name__ == "__main__":

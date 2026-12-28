@@ -1,11 +1,14 @@
 # Developing Praxis
 
-Praxis ships as one plugin, `plugin/`: the workflow, `plugin/skills/craft/`, with its script `scripts/wf.py`; and the standards, git rules, and voice it follows, `plugin/skills/applying-taste/`.
+Praxis ships as one plugin, `plugin/`, with three skills:
+- the workflow, `plugin/skills/craft/`, with its script `scripts/wf.py`;
+- the standards and git rules it follows, `plugin/skills/applying-taste/`;
+- the pull requests, `plugin/skills/writing-pull-requests/`: one `SKILL.md` with the rules for their text, and the script `scripts/pr.py` that checks and publishes them.
 
 Each behavior is written down in exactly one place:
 - `SKILL.md` says what the agent does.
-- `wf.py` says what the script checks.
-- The test names in `tests/test_wf.py` say what each behavior is.
+- `wf.py` and `pr.py` say what the scripts check.
+- The test names in `tests/test_wf.py` and `tests/test_pr.py` say what each behavior is.
 
 README.md summarizes them for users. When a behavior changes, update README.md in the same commit.
 
@@ -26,7 +29,7 @@ README.md summarizes them for users. When a behavior changes, update README.md i
 
 ## Rules
 
-- **`wf.py` uses only the Python standard library and runs on Python 3.9,** the macOS system Python.
+- **`wf.py` and `pr.py` use only the Python standard library and run on Python 3.9,** the macOS system Python.
 - **Every `SKILL.md`:**
   - has only `name` and `description` in its frontmatter;
   - stays under 5k tokens, because compaction re-attaches only the first 5k;
@@ -40,7 +43,7 @@ README.md summarizes them for users. When a behavior changes, update README.md i
 - **The Codex manifest's `version` follows the major version.**
   - Codex reinstalls a Git marketplace's plugins whenever it finds a new commit, whatever the version.
   - A changed version also refreshes installs from a local path.
-- **SKILL.md runs the script as `python3 <this SKILL.md's directory>/scripts/wf.py`.**
+- **A SKILL.md runs its script as `python3 <this SKILL.md's directory>/scripts/<script>.py`.**
   - Codex does not substitute `${CLAUDE_PLUGIN_ROOT}`.
   - Only Claude Code puts `bin/` on the PATH, and claude.ai refuses plugins that ship one.
   - Packaged skills may lose the executable bit.
@@ -60,11 +63,16 @@ README.md summarizes them for users. When a behavior changes, update README.md i
 - **Publish checks `gh repo view` before it pushes anything.** Otherwise a `gh` account that cannot see the repository leaves branches pushed with no PRs.
 - **Everything ships in one plugin.** Plugin dependencies exist only in Claude Code, and reading files across plugins has no portable way.
 - **Praxis ships one specific style, not a neutral one.** Its standards and voice apply wherever nothing higher in the precedence has an opinion, so a repository with no conventions still gets consistent code.
-- **The standards, git rules, and voice are a skill of their own, `applying-taste`.** Sessions that do not run the workflow need them too, and a copy kept anywhere else drifts.
+- **The standards and git rules are a skill of their own, `applying-taste`.** Sessions that do not run the workflow need them too, and a copy kept anywhere else drifts.
+- **Pull requests are a skill of their own, `writing-pull-requests`, and the workflow ends at reviewed local commits.** An agent can ask for a pull request without running the workflow, and the one that called the workflow decides whether to ask for one. The rules for PR text live with the writer, so one skill triggers on PR text.
+- **The workflow writes a change note per PR, not the PR text.** The reviewer needs each PR's intent, reasons, and evidence; it does not need published prose. Text written before review would be rewritten after every fixup, and written by the agent that built the change it explains what that agent knows rather than what a reviewer needs.
+- **Someone who has not seen the work writes the text for the whole stack, and no editor rewrites it.** A session that made the commits hands the writing to a fresh subagent; one that did not writes it itself. A writer who has not seen the work writes for a reader who has not either, and it can only learn the facts by checking them in the code, which is the one check that reliably catches a wrong claim. An editor that may not read the code can only delete, and deleting is how known gaps and preconditions get lost; a model reviewing text also leans toward longer text and its own. `pr check` covers what needs no judgment, and the user reads the text before it is published.
+- **The rules for PR text are short, and each one is there because a run without it got it wrong.** The model already writes a sound description with no rules; what it gets wrong is the repository's conventions, code names in the domain layer, gaps it does not look for, and diff it restates. A version several times longer was judged no better on the same branch and cost about twice as much. A new rule needs a run that went wrong without it, and goes in as one line.
 - **The git rules are in `references/`, not `standards/`.** The reviewer sees only local commits on a working branch, and rules about branches made it report findings that do not apply.
 - **Standards hold only rules that apply in any language and framework.** Practice for one framework or one repository goes in that repository's standards documents or taste.
-- **Voice applies only to the text published with a PR.** Every later step builds from `plan.md`, and what the voice would do to the built result is unknown.
-- **Publish checks every inline comment against its PR's commit before it pushes anything.** Review fixups move lines, and GitHub accepts a review comment only on a line of the PR's diff.
+- **The PR rules apply only to the text published with a PR.** Every step of the workflow builds from `plan.md` and the change notes, and what the PR rules would do to the built result is unknown.
+- **Publish checks every inline comment against its PR's diff before it pushes anything.** Fixups move lines, and GitHub accepts a review comment only on a line of the PR's diff.
+- **`pr` takes the stack as arguments: the base branch and each PR's tip commit.** It needs no state from a run, so it publishes any commits, and a PR may hold several of them.
 - **Inline comments are posted one by one, not as one review.** A `COMMENT` review requires a review body; a single review comment does not ([GitHub docs](https://docs.github.com/en/rest/pulls/reviews#create-a-review-for-a-pull-request)).
 - **Inline comments are JSON.** `wf` sends their fields to GitHub as they are, for the same reason `.praxis/config.json` is JSON.
 
@@ -77,7 +85,7 @@ Ask in order; the first "yes" decides where new content goes.
 3. **Is it a one-line decision for one repository?** Then it goes in that repository's `.praxis/taste.md`.
 4. **Does it change how the workflow runs?** Then it goes in `SKILL.md`. A deterministic check goes in `wf.py`.
 5. **Is it a code rule that holds in any language and framework?** Then it goes in the matching `plugin/skills/applying-taste/standards/<topic>.md`. A new topic gets its own file, and is named in applying-taste's `description` and file table, in craft's standards table (file, steps, what it applies to), and in README's list of what the standards cover. `wf` gives the reviewer every `skills/*/standards/*.md`.
-6. **Is it about how the text published with a PR reads?** Then it goes in `plugin/skills/applying-taste/references/voice.md`. The reviewer never gets `references/`.
+6. **Is it about how the text published with a PR reads?** Then it goes in `plugin/skills/writing-pull-requests/SKILL.md`, as one line. The reviewer never gets that skill.
 7. **Is it about how changes are committed, integrated, or published?** Then it goes in `plugin/skills/applying-taste/references/git.md`.
 8. **Is it also needed outside a run, after you have asked an agent for the same job twice?** Then it becomes a new skill, `plugin/skills/<gerund-object>/`.
    - Its code rules go in its own `standards/`, and other reference material goes in `references/`.

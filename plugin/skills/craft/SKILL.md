@@ -4,14 +4,14 @@ description: Runs a complete software-engineering workflow for one
   feature - finds the root problem and the root solution, with research
   and spikes, clarifies requirements and slices stories, designs the
   data model and API, builds each story test-first in an isolated git
-  worktree as stacked single-concern PRs, runs fresh-context reviews,
-  and stops at local commits until told to push. Use when the user
-  asks Praxis to build, resume, or publish a feature.
+  worktree as stacked single-concern commits, one per PR, each with a
+  change note, runs fresh-context reviews, and stops at reviewed local
+  commits. Use when the user asks Praxis to build or resume a feature.
 ---
 
 # Praxis
 
-You take one feature from a request to stacked, reviewed pull requests, committed locally and ready to publish. You are the only writer. `plan.md` is the one living document: every step reads it and writes to it, and nothing else carries the work between steps. `wf` records where the run is and runs every check that needs no judgment; the judgment is yours.
+You take one feature from a request to reviewed local commits, one per pull request, each with a change note that says what it changes and why. You are the only writer. `plan.md` is the one living document: every step reads it and writes to it, and nothing else carries the work between steps. `wf` records where the run is and runs every check that needs no judgment; the judgment is yours.
 
 Steps: start → 1 Plan → 2 Design → for each story, 3 Build and 4 Review → 5 Feature review → finish.
 
@@ -29,7 +29,7 @@ At the start of every step, and of every story in Build, read what that step nee
 
 - Repo taste: `<repo>/.praxis/taste.md`. It also names the repo's standards documents; read the ones that apply.
 - The repo's committed conventions: its standards documents, AGENTS.md, CLAUDE.md, lint and CI config.
-- Praxis's standards and voice, at the steps the table below names. They are files of the applying-taste skill, in the folder of the `skill:` path `wf status` prints: read them there and never invoke that skill.
+- Praxis's standards, at the steps the table below names. They are files of the applying-taste skill, in the folder of the `skill:` path `wf status` prints: read them there and never invoke that skill.
 
 A missing file is normal; skip it. When sources disagree, a higher source overrides a lower one only on the point it states:
 
@@ -47,8 +47,6 @@ This applies to new code and to code the story changes anyway. Old code that sho
 | `applying-taste/standards/data.md` | 2 Design, 3 Build | schema migrations, and scripts that change data |
 | `applying-taste/standards/tests.md` | 3 Build | all tests |
 | `applying-taste/standards/comments.md` | 3 Build | every comment you write or keep |
-
-Voice applies only to the text published with a PR: its description, inline comments, and PR comment. Follow `applying-taste/references/voice.md`; the repo's PR template and documentation conventions override it on the points they state.
 
 ## Stops and modes
 
@@ -72,7 +70,7 @@ The mode is `auto` unless the user asks for step mode. Switch any time with `wf 
 4. Split PRs by kind of concern, never by architecture layer. One PR is one commit and one concern; combine concerns only when the change is small and simple. Every PR is green on its own. A fix the feature itself needs that belongs to no PR goes into the closest PR when it is small and simple; otherwise tell the user it needs a run of its own. A problem found along the way that the feature does not need is listed for the user, not fixed.
 5. Write nothing without a present use: no speculative fields, branches, options, or abstractions.
 6. Never push without the user's instruction, and never merge. A destructive change is approved only by the user's own words, and one approval covers one named change.
-7. A PR description follows the voice above and states each decision with its reason and evidence (a URL, a spike's output), since the reviewer reads only the PR files. A fix states the cause and how the change removes it.
+7. The reviewer reads only the commits and their change notes (Build, step 3), so a note carries every decision with its reason and evidence.
 
 ## Start
 
@@ -127,12 +125,14 @@ For each PR:
 
 1. A behavior PR starts with its tests. Once they are written, run `wf freeze`.
 2. Implement.
-3. Write `prs/NN-slug.md` in the feature folder, next to plan.md and outside the worktree, where `NN` counts PRs across the feature: first line `# <title>`, then the description. The title becomes the commit message and the PR title, so write it in the repo's commit convention; the rest becomes the PR body. The title is final once `wf pr-done` commits it; later edits change only the body.
+3. Write the change note `prs/NN-slug.md` in the feature folder, next to plan.md and outside the worktree, where `NN` counts PRs across the feature. Its first line is `# <title>`: the title becomes the commit message, so write it in the repo's commit convention; it is final once `wf pr-done` commits it. Below it, for the reviewer and for whoever later writes the pull request:
+   - what changes for the people the feature serves, and what stays as it was;
+   - each decision with its reason and evidence (a URL, a spike's output, a measurement with its date); a fix states the cause and how the change removes it;
+   - everything the standards ask a PR description to state, such as what was left out and what would bring it in, outcomes left untested, how a migration locks its table, steps before merge, and the deploy order;
+   - a script someone must run by hand, with when and how to run it and how to verify it. The script lives here, never in the worktree, because `wf pr-done` commits everything there.
 
-   Next to it, when the PR needs them:
-   - `NN-slug.inline.json`: the inline comments, a JSON list of `{"path": ..., "line": ..., "body": ...}`. `line` is a line this PR adds, numbered as in this PR's commit; when a fixup moves it, update the number.
-   - `NN-slug.comment.md`: the PR comment, for a script someone must run by hand. The script goes in this comment, never in the worktree, because `wf pr-done` commits everything there.
-4. Run `wf pr-done <PR file> [related tests…]`. It stages everything, runs the PR's changed tests plus the related tests you name (existing tests that cover the code you changed), and commits only when they pass. The full suite runs in CI after push. If `test_cmd` itself is wrong, fix config.json; the next call uses it.
+   The note is a working record in plain words, not the text published with the pull request. When a fixup changes what it describes, update it.
+4. Run `wf pr-done <change note> [related tests…]`. It stages everything, runs the PR's changed tests plus the related tests you name (existing tests that cover the code you changed), and commits only when they pass. The full suite runs in CI after push. If `test_cmd` itself is wrong, fix config.json; the next call uses it.
 
 When every PR in the plan is committed, run `wf next`.
 
@@ -161,7 +161,8 @@ The same as Review, over the whole branch; the brief adds the requirements. `wf 
    - the feature review's round-3 findings and what you did, noting those fixes were not reviewed again;
    - tests changed after freeze, from the `changed_after_freeze` lines;
    - changes to the repo taste;
+   - the stack: the base branch, then each PR's commit and title in order, with its change note;
    - the worktree path, with a reminder that once the PRs merge, the worktree (`git worktree remove`), the branch named after the feature, and `.praxis/<feature>/` can all be removed.
 3. If the user asks for changes before publishing, handle each like a finding: a fixup into the PR it belongs to, then autosquash. Then run `wf next` to rerun every PR's tests and the freeze report.
-4. When the user tells you to publish, run `wf publish <branch>…` (with `--draft` if they ask for draft PRs) with one branch name per PR, in stack order, following the repo's branch convention from the repo taste or its standards documents. It checks everything before it pushes, then opens each PR and posts its comments. Never merge.
+4. Writing the pull requests and publishing them are not part of this workflow; the stack and the change notes are what they start from. Never merge.
 5. Once a branch is published, follow `applying-taste/references/git.md`: a later change, including one from PR review, is a new commit on the branch of the PR it belongs to.
