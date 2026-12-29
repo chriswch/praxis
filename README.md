@@ -11,8 +11,8 @@ Where to stop   your words decide: the cause, a proposal, the finished
                 change, or a judgment on someone else's proposal
   |
 Problem         the root problem, its root cause, and the evidence
-Approach        official and mainstream practice researched, 2-3
-                candidates compared
+Approach        official and mainstream practice researched before any
+                solution, or a line on why not; 2-3 candidates compared
 Spikes          throwaway scripts test what every candidate rests on;
                 only then is the one that fits the project recommended
 Questions       only the decisions that are yours, each with a

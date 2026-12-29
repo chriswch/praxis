@@ -15,7 +15,7 @@ description: Takes a problem from its symptom to a solution shown to
 
 # Solving problems
 
-Work through the sections in order. When a later one proves an earlier one wrong, go back. Where a problem needs no research or no spike, say why in one line.
+Work through the sections in order. When a later one proves an earlier one wrong, go back. Where a problem needs no spike, say why in one line.
 
 If the problem is doing harm right now (data exposed, users blocked), say so at once and ask to contain it first, with the smallest step that can be undone and that keeps the evidence. That is not the solution.
 
@@ -37,7 +37,8 @@ The request says how far to go; when it does not, stop at the proposal.
 ## Approach
 
 - The root solution: one that removes the root cause instead of patching the symptom, and how it does.
-- When ways to do it differ in what users see or in the cost of changing course later, when the work uses a library, platform, API, or protocol in a way this project has not, or when the cause is unclear, research first: official docs for the versions in use, then mainstream practice, then community sources, citing the URLs you read. Compare 2-3 candidates.
+- Research before you propose any solution, however small or obvious the problem looks: official docs for the versions in use, then mainstream practice, then community sources, citing the URLs you read. If you skip it, say why in one line of your answer.
+- Compare 2-3 candidates when ways to do it differ in what users see or in the cost of changing course later, when the work uses a library, platform, API, or protocol in a way this project has not, or when the cause is unclear.
 - Start from the cause, not from what exists: the current implementation is one candidate, and so is a solution the request only proposes; a better one wins, listed as Assumed. A decision the request settles, such as a spec or a ticket's chosen design, stands; note a better candidate here. When unsure, treat it as settled.
 - Once the spikes are done, come back and recommend the candidate that fits this project's size and current state. Say which recommended practice you leave out, and why.
 
