@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = sorted(path.parent for path in (ROOT / "plugin" / "skills").glob("*/SKILL.md"))
 SKILL_RELATIVE_PATH = re.compile(r"(?<![\w./~-])(?:scripts|assets|standards|references)/[\w./-]*[\w-]")
-OTHER_SKILL_PATH = re.compile(r"(?<![\w./~-])([a-z0-9-]+)/((?:scripts|assets|standards|references)/[\w./-]*[\w-])")
+OTHER_SKILL_PATH = re.compile(r"(?<![\w./~-])([a-z0-9-]+)/((?:scripts|assets|standards|references)/[\w./-]*[\w-]|SKILL\.md)")
 YAML_INDICATORS = tuple("[]{}#&*!|>%@`")
 
 

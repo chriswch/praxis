@@ -233,6 +233,14 @@ class PlanAndDesignTest(WfTestCase):
 
         self.assertEqual(headings, ["## Problem", "## Approach", "## Spikes", "## Requirements", "## Questions", "## Stories", "## Design", "## Findings"])
 
+    def test_start_keeps_a_plan_written_before_the_run(self):
+        self.p.feature_dir.mkdir(parents=True)
+        (self.p.feature_dir / "plan.md").write_text("## Problem\n\nCards are charged twice.\n", encoding="utf-8")
+
+        self.p.wf("start", "feat", cwd=self.p.main)
+
+        self.assertEqual((self.p.feature_dir / "plan.md").read_text(encoding="utf-8"), "## Problem\n\nCards are charged twice.\n")
+
     def test_next_refuses_to_leave_plan_while_problem_approach_or_spikes_is_empty(self):
         self.p.wf("start", "feat", cwd=self.p.main)
         for name in ("problem", "approach", "spikes"):

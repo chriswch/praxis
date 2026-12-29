@@ -1,16 +1,42 @@
 # Praxis
 
-Praxis is an agent workflow for Claude Code and Codex. It takes one feature from a request to reviewed commits, one per pull request. It finds the root problem and a root solution, researching the approach and testing its assumptions with throwaway spikes, clarifies the requirements, designs the data model and API, and builds each story test-first in the feature's own git worktree. A fresh reviewer checks every story. When you ask for the pull requests, a writer who has not seen the work writes their text, and Praxis publishes them only when you say so.
+Praxis is an agent workflow for Claude Code and Codex. It takes a problem from its symptom to a solution shown to work, and one feature from a request to reviewed commits, one per pull request.
 
-## How a run goes
+For a feature, it finds the root problem and a root solution, researching the candidates and testing each one with throwaway spikes before it picks, clarifies the requirements, designs the data model and API, and builds each story test-first in the feature's own git worktree. A fresh reviewer checks every story. When you ask for the pull requests, a writer who has not seen the work writes their text, and Praxis publishes them only when you say so.
+
+## How a problem is solved
+
+```
+Where to stop   your words decide: the cause, a proposal, the finished
+                change, or a judgment on someone else's proposal
+  |
+Problem         the root problem, its root cause, and the evidence
+Approach        official and mainstream practice researched, 2-3
+                candidates compared
+Spikes          throwaway scripts test what every candidate rests on;
+                only then is the one that fits the project recommended
+Questions       only the decisions that are yours, each with a
+                recommendation; the rest is decided and listed
+  |
+Carry it out    only when you asked for it; done when the original
+                problem is seen gone
+Report          the answer, the domain, the implementation, then what
+                you have to decide; facts apart from inferences
+```
+
+It works on any problem: a bug, an alert, a choice of tool, a machine's setup, a pull request to judge. When a later step proves an earlier one wrong, it goes back.
+
+## How a feature is built
+
+A run of the workflow follows the same Problem, Approach, Spikes, and Questions.
 
 ```
 start     a worktree at .praxis/<feature>/worktree, from the remote
           default branch; your own checkout is never touched
   |
 Plan      the root problem, its root cause, and the evidence; the
-          root solution, with approaches researched and compared;
-          spikes for every assumption; goal, rules with key examples,
+          root solution, picked from candidates that were researched,
+          compared, and each spiked; goal, rules with key examples,
           out of scope, assumptions; questions for you; stories that
           can each ship on their own
 Design    data model and schema (type, nullability, reason per field),
@@ -47,10 +73,11 @@ Publish   on your word: one branch per PR, stacked PRs, comments
 ### Modes
 
 - **auto** (default): runs to the end, stopping only when it needs you:
-  - a question it cannot settle from the code, your rules, or research, including evidence that a decision your request settles cannot deliver its goal or only patches the symptom, a gap where the options give users different behavior, and any part of the request it could not read, such as an image;
+  - a question it cannot settle from the code, your rules, or research, including evidence that a decision your request settles cannot deliver its goal or only patches the symptom, a gap where the options give users different behavior, a convention or a tool everyone on the project would have to follow, and any part of the request it could not read, such as an image;
   - a missing permission or environment;
   - a test that already fails on the base commit;
-  - a destructive schema or API change you have not approved in your own words.
+  - a destructive schema or API change you have not approved in your own words;
+  - any other step that destroys data, cannot be undone, or reaches other people or shared systems, before it takes it.
 - **step**: also pauses after every step; Build pauses once per story. Your reply continues the run.
 
 ### What it writes
@@ -61,7 +88,7 @@ Everything goes under `.praxis/` in your repository, which Praxis adds to `.git/
 |---|---|
 | `.praxis/config.json` | how to run the repository's tests, and how to prepare a new worktree |
 | `.praxis/taste.md` | this repository's taste: where its standards documents are, and rules you stated for it |
-| `.praxis/<feature>/plan.md` | problem, approach, spikes, requirements, questions, stories, design, review findings |
+| `.praxis/<feature>/plan.md` | problem, approach, spikes, requirements, questions, stories, design, review findings; a problem solved outside a run uses only the first five, and only when the work outlasts the conversation |
 | `.praxis/<feature>/spikes/` | the throwaway scripts that test the plan's assumptions |
 | `.praxis/<feature>/prs/` | each PR's change note: what it changes and why, for the reviewer and for whoever writes the pull request |
 | `.praxis/<feature>/pr/` | each PR's title, description, inline comments, and PR comment, once you ask for the pull requests |
@@ -107,7 +134,8 @@ Start Claude Code or Codex from inside the repository. That way per-directory se
 
 ## Use
 
-- **Start:** describe the feature and ask for Praxis. In Claude Code use `/praxis:craft`; in Codex use `$craft`. Add "in step mode" to pause after every step.
+- **Solve a problem:** describe it, and say how far to go: why it happens, how to solve it, or fix it. An agent can load the skill on its own; to ask for it, use `/praxis:solving-problems` in Claude Code and `$solving-problems` in Codex. When the solution is a feature, a run started with the same name continues from its notes.
+- **Start a feature:** describe it and ask for Praxis. In Claude Code use `/praxis:craft`; in Codex use `$craft`. Add "in step mode" to pause after every step.
 - **First run in a repository:** the agent writes `.praxis/config.json` and a line in `.praxis/taste.md` that points to the repository's standards documents. Check both once. `test_cmd` must contain `{files}`.
 
   ```json
@@ -123,7 +151,7 @@ Start Claude Code or Codex from inside the repository. That way per-directory se
 
 ## Versions
 
-This is Praxis v2: the workflow skill, `craft`, with its script; `applying-taste`, the standards and git rules the workflow follows; and `writing-pull-requests`, which writes, checks, and publishes the pull requests, with its own script.
+This is Praxis v2: `solving-problems`, how any problem is solved; the workflow skill, `craft`, with its script; `applying-taste`, the standards and git rules the workflow follows; and `writing-pull-requests`, which writes, checks, and publishes the pull requests, with its own script.
 
 v1, the earlier set of stage skills chained by the first `craft`, is tagged `v1`.
 
@@ -146,7 +174,7 @@ PR text follows Praxis's voice, except where the repository's PR template and do
 ## Design philosophy
 
 - **Build what the request needs, and nothing more.** No speculative fields, options, or abstractions. Special cases wait until they actually happen.
-- **Evidence before design.** The plan states the root cause with its evidence and a solution that removes it rather than patching the symptom, compares approaches from official and mainstream sources, and runs a throwaway spike for every assumption it can check, so the design rests on behavior the agent has seen run. Once Build starts, the tests take over: in-process behavior runs for real, and a stubbed external service returns what a spike recorded.
+- **Evidence before design.** The plan states the root cause with its evidence and a solution that removes it rather than patching the symptom, compares approaches from official and mainstream sources, and runs a throwaway spike for every assumption it can check, of every candidate, before it picks one, so the design rests on behavior the agent has seen run. Once Build starts, the tests take over: in-process behavior runs for real, and a stubbed external service returns what a spike recorded.
 - **One living document.** `plan.md` is the only handoff between steps. The agent rereads its inputs at the start of every step, so compaction or a new session loses nothing.
 - **Scripts check, the model judges.** The bundled `wf` script records where the run is and refuses to move on when a deterministic check fails. Everything that needs judgment is left to the agent.
 - **Tests prove behavior.** Tests are sociable: they use real collaborators, including the project's own database, and mock only third-party services, the network, and the clock. They cover the happy path plus failures with real consequences.

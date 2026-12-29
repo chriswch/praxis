@@ -29,7 +29,10 @@ At the start of every step, and of every story in Build, read what that step nee
 
 - Repo taste: `<repo>/.praxis/taste.md`. It also names the repo's standards documents; read the ones that apply.
 - The repo's committed conventions: its standards documents, AGENTS.md, CLAUDE.md, lint and CI config.
-- Praxis's standards, at the steps the table below names. They are files of the applying-taste skill, in the folder of the `skill:` path `wf status` prints: read them there and never invoke that skill.
+- Praxis's standards, at the steps the table below names. They are files of the applying-taste skill.
+- `solving-problems/SKILL.md`, at Plan and Design, and at any step before you ask the user or decide for them: only its Problem, Approach, Spikes, and Questions sections. This workflow replaces the rest.
+
+`wf status` prints where each skill is (`skill:`): read these files there, and never invoke the skills.
 
 A missing file is normal; skip it. When sources disagree, a higher source overrides a lower one only on the point it states:
 
@@ -53,7 +56,7 @@ This applies to new code and to code the story changes anyway. Old code that sho
 End your turn only:
 
 - **When you need the user**, in both modes:
-  - to clarify or decide: readings that lead to materially different work, a missing permission or environment, a test that already fails on the base commit;
+  - to clarify or decide (the list under Questions in `solving-problems/SKILL.md`), a missing permission or environment, a test that already fails on the base commit;
   - before a destructive schema or API change the user has not approved in their own words.
 
   Write the questions under `## Questions` in plan.md, then end your turn.
@@ -87,16 +90,13 @@ The mode is `auto` unless the user asks for step mode. Switch any time with `wf 
 
 ## 1 Plan
 
-Fill in plan.md in the order of the headings `wf start` created. Where research or spikes are not needed, say why.
+Fill in plan.md in the order of the headings `wf start` created. Problem, Approach, Spikes, and Questions follow the section of the same name in `solving-problems/SKILL.md`. If the plan already holds work from that skill, check that it still holds, add the missing headings, and continue from there. Where research or spikes are not needed, say why.
 
-- `## Problem`: the root problem, not the symptom: what is wrong or missing, its root cause (for a new feature, the underlying need and the hard part), and the evidence: code paths, logs, data. Reproduce a bug first; mark an unconfirmed cause as a hypothesis.
-- `## Approach`: the root solution, one that removes the root cause instead of patching the symptom, and how it does. When ways to do it differ in what users see or in the cost of changing course later, when the work uses a library, platform, API, or protocol in a way this repo has not, or when the cause is unclear, first research official docs for this repo's versions, then mainstream practice, then community sources, citing URLs, and compare 2-3 candidates. A candidate that breaks a higher rule in the precedence is out.
-- `## Spikes`: spike every assumption the plan rests on, unless an existing test or production code already shows it. A spike is a throwaway script under `spikes/` in the feature folder, never in the worktree; it answers one question and changes nothing outside this machine. Record the question, the command, the trimmed output, and the assumption it supports or breaks; a broken one sends you back to Approach. One you cannot run here is an unverified assumption.
-- `## Requirements`: the goal; the rules, each with a key example; what is out of scope; Assumed, the decisions you made yourself.
-  - A rule says what a user or caller observes.
-  - A decision the request settles, such as a spec or a ticket's chosen design, stands; note a better candidate in Approach. A solution the request only proposes is one candidate, and a better one wins, as Assumed. When unsure, treat it as settled.
-  - These go under `## Questions`, never Assumed: evidence that a settled decision cannot deliver the request's goal or only patches the symptom, with a design that would; a gap whose options give users different behavior that neither the code nor research settles; a decision that would leave part of the request unmet; any part of the request you could not read, such as an image.
-- `## Questions`: everything you need the user to answer, asked at once. Merge each answer into the right section and delete the question.
+- `## Problem`
+- `## Approach`: a candidate that breaks a higher rule in the precedence is out.
+- `## Spikes`: the scripts go under `spikes/` in the feature folder, never in the worktree.
+- `## Requirements`: the goal; the rules, each with a key example; what is out of scope; Assumed. A rule says what a user or caller observes.
+- `## Questions`: merge each answer into the right section and delete the question.
 - `## Stories`: in build order, one `### ` heading per story, named by one observable behavior. Each story can ship on its own. Every rule belongs to a story or is out of scope. Story titles are unique, and a story's heading never changes once it has frozen tests or a PR: `wf` tracks stories by title. Before that, you may still add, reorder, or rename stories.
 
 `wf next` moves on once `## Questions` is empty and Problem, Approach, and Spikes are filled.

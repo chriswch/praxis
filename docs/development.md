@@ -1,6 +1,7 @@
 # Developing Praxis
 
-Praxis ships as one plugin, `plugin/`, with three skills:
+Praxis ships as one plugin, `plugin/`, with four skills:
+- how a problem is solved, `plugin/skills/solving-problems/`;
 - the workflow, `plugin/skills/craft/`, with its script `scripts/wf.py`;
 - the standards and git rules it follows, `plugin/skills/applying-taste/`;
 - the pull requests, `plugin/skills/writing-pull-requests/`: one `SKILL.md` with the rules for their text, and the script `scripts/pr.py` that checks and publishes them.
@@ -64,6 +65,9 @@ README.md summarizes them for users. When a behavior changes, update README.md i
 - **Everything ships in one plugin.** Plugin dependencies exist only in Claude Code, and reading files across plugins has no portable way.
 - **Praxis ships one specific style, not a neutral one.** Its standards and voice apply wherever nothing higher in the precedence has an opinion, so a repository with no conventions still gets consistent code.
 - **The standards and git rules are a skill of their own, `applying-taste`.** Sessions that do not run the workflow need them too, and a copy kept anywhere else drifts.
+- **Solving a problem is a skill of its own, `solving-problems`, and the workflow follows four of its sections:** Problem, Approach, Spikes, and Questions. Most problems do not end in a feature: a diagnosis, a choice of tool, a judgment on a pull request. The workflow needs the same steps, and a second copy would drift. Where to stop, how to carry the solution out, and what to report are the workflow's own.
+- **A problem's notes use the workflow's `plan.md` and its headings.** `wf start` keeps a plan that is already there, so a run adds the headings the notes lack and continues, with no second document.
+- **Questions that do not depend on each other are asked together.** Every stop costs the user a round trip, but a question whose meaning depends on another's answer cannot be answered yet.
 - **Pull requests are a skill of their own, `writing-pull-requests`, and the workflow ends at reviewed local commits.** An agent can ask for a pull request without running the workflow, and the one that called the workflow decides whether to ask for one. The rules for PR text live with the writer, so one skill triggers on PR text.
 - **The workflow writes a change note per PR, not the PR text.** The reviewer needs each PR's intent, reasons, and evidence; it does not need published prose. Text written before review would be rewritten after every fixup, and written by the agent that built the change it explains what that agent knows rather than what a reviewer needs.
 - **Someone who has not seen the work writes the text for the whole stack, and no editor rewrites it.** A session that made the commits hands the writing to a fresh subagent; one that did not writes it itself. A writer who has not seen the work writes for a reader who has not either, and it can only learn the facts by checking them in the code, which is the one check that reliably catches a wrong claim. An editor that may not read the code can only delete, and deleting is how known gaps and preconditions get lost; a model reviewing text also leans toward longer text and its own. `pr check` covers what needs no judgment, and the user reads the text before it is published.
@@ -83,11 +87,12 @@ Ask in order; the first "yes" decides where new content goes.
 1. **Can a tool decide it** (formatter, linter, migration check)? Then it belongs to the repository's own tools or CI. A standard only names the tool.
 2. **Is it a team convention for one repository?** Then it goes in that repository's standards documents, or in its `AGENTS.md`/`CLAUDE.md` if it has none.
 3. **Is it a one-line decision for one repository?** Then it goes in that repository's `.praxis/taste.md`.
-4. **Does it change how the workflow runs?** Then it goes in `SKILL.md`. A deterministic check goes in `wf.py`.
-5. **Is it a code rule that holds in any language and framework?** Then it goes in the matching `plugin/skills/applying-taste/standards/<topic>.md`. A new topic gets its own file, and is named in applying-taste's `description` and file table, in craft's standards table (file, steps, what it applies to), and in README's list of what the standards cover. `wf` gives the reviewer every `skills/*/standards/*.md`.
-6. **Is it about how the text published with a PR reads?** Then it goes in `plugin/skills/writing-pull-requests/SKILL.md`, as one line. The reviewer never gets that skill.
-7. **Is it about how changes are committed, integrated, or published?** Then it goes in `plugin/skills/applying-taste/references/git.md`.
-8. **Is it also needed outside a run, after you have asked an agent for the same job twice?** Then it becomes a new skill, `plugin/skills/<gerund-object>/`.
+4. **Is it about how a cause is found, an approach is researched, a spike is run, or the user is asked?** Then it goes in `plugin/skills/solving-problems/SKILL.md`, and the workflow follows it there.
+5. **Does it change how the workflow runs?** Then it goes in craft's `SKILL.md`. A deterministic check goes in `wf.py`.
+6. **Is it a code rule that holds in any language and framework?** Then it goes in the matching `plugin/skills/applying-taste/standards/<topic>.md`. A new topic gets its own file, and is named in applying-taste's `description` and file table, in craft's standards table (file, steps, what it applies to), and in README's list of what the standards cover. `wf` gives the reviewer every `skills/*/standards/*.md`.
+7. **Is it about how the text published with a PR reads?** Then it goes in `plugin/skills/writing-pull-requests/SKILL.md`, as one line. The reviewer never gets that skill.
+8. **Is it about how changes are committed, integrated, or published?** Then it goes in `plugin/skills/applying-taste/references/git.md`.
+9. **Is it also needed outside a run, after you have asked an agent for the same job twice?** Then it becomes a new skill, `plugin/skills/<gerund-object>/`.
    - Its code rules go in its own `standards/`, and other reference material goes in `references/`.
    - The workflow reads it at the path `wf status` prints and never invokes it, so its frontmatter holds only `name` and `description`, and its internal links are relative.
    - Add a line to the workflow's `SKILL.md` that names the step that reads it.
