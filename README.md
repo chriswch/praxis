@@ -31,8 +31,8 @@ Finish           a final message, with the stack of commits
 Pull requests are a separate skill, for this run's commits or any others:
 
 ```
-Gather    the stack, the change notes and ticket, the PR template,
-          related branches and PRs, an open PR's current text
+Gather    the stack, the change notes, the plan, the ticket, the PR
+          template, related branches and PRs, an open PR's current text
 Write     by someone who has not seen the work: title, description,
           inline comments, and a PR comment for a script someone
           must run by hand
@@ -116,7 +116,7 @@ Start Claude Code or Codex from inside the repository. That way per-directory se
 
 - **Resume:** open a session in the repository and ask to continue the run. The state lives in `.praxis/<feature>/`.
 - **Changes after the run:** ask for them. Each one goes into the PR it belongs to, and every PR's tests run again.
-- **Pull requests:** ask for them. Someone who has not seen the work writes each PR's text from the commits and the change notes (a fresh subagent, when the session made the commits), and you get the folder to read. Then say publish, and whether you want drafts: Praxis pushes one branch per PR, named by the repository's branch convention from its taste or its standards documents, opens the stacked PRs, and posts each one's inline comments and, for a script someone must run by hand, its PR comment. In Claude Code the skill is `/praxis:writing-pull-requests`; in Codex, `$writing-pull-requests`. It works on any commits, not only a run's.
+- **Pull requests:** ask for them. Someone who has not seen the work writes each PR's text from the commits, the change notes, and the plan (a fresh subagent, when the session made the commits), and you get the folder to read. Then say publish, and whether you want drafts: Praxis pushes one branch per PR, named by the repository's branch convention from its taste or its standards documents, opens the stacked PRs, and posts each one's inline comments and, for a script someone must run by hand, its PR comment. In Claude Code the skill is `/praxis:writing-pull-requests`; in Codex, `$writing-pull-requests`. It works on any commits, not only a run's.
 - **Changes after publishing:** each one is a new commit on the branch of the PR it belongs to. Praxis never rewrites a published branch: no rebase, amend, squash, or force push.
 - **Outside a run:** Praxis's standards and git rules are their own skill, so any task can follow them without the workflow. In Claude Code use `/praxis:applying-taste`; in Codex use `$applying-taste`. An agent can also load it on its own when it designs, writes, tests, or reviews code.
 - **Clean up:** after the PRs merge, remove the worktree (`git worktree remove`), delete the branch named after the feature, and delete `.praxis/<feature>/`.
