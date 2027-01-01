@@ -1,6 +1,6 @@
 # Praxis
 
-Praxis is an agent workflow for Claude Code and Codex. It takes a problem from its symptom to a solution shown to work, and one feature from a request to reviewed commits, one per pull request.
+Praxis is an agent workflow for Claude Code and Codex. It takes a problem from its symptom to a solution shown to work, and one feature from a request to reviewed commits, grouped into pull requests.
 
 For a feature, it finds the root problem and a root solution, researching the candidates and testing each one with throwaway spikes before it picks, clarifies the requirements, designs the data model and API, and builds each story test-first in the feature's own git worktree. A fresh reviewer checks every story. When you ask for the pull requests, a writer who has not seen the work writes their text, and Praxis publishes them only when you say so.
 
@@ -44,21 +44,23 @@ Design    data model and schema (type, nullability, reason per field),
           changes need your approval
   |
   +- for each story
-  |  Build    scenarios -> PR plan -> for each PR: tests, freeze,
-  |           code, a change note, then commit only when the PR's
+  |  Build    scenarios -> commit plan -> for each commit: tests,
+  |           freeze, code, a change note, then commit only when its
   |           tests pass
-  |  Review   a fresh reviewer, up to 3 rounds; then each PR of the
-  |           story is tested again at its own commit
+  |  Review   a fresh reviewer, up to 3 rounds; then each commit of
+  |           the story is tested again on its own
   |
 Feature review   the whole branch, checked against the requirements
-Finish           a final message, with the stack of commits
+Finish           the commits grouped into pull requests, and a final
+                 message
 ```
 
 Pull requests are a separate skill, for this run's commits or any others:
 
 ```
-Gather    the stack, the change notes, the plan, the ticket, the PR
-          template, related branches and PRs, an open PR's current text
+Gather    the commits of each PR, the change notes, the plan, the
+          ticket, the PR template, related branches and PRs, an open
+          PR's current text
 Write     by someone who has not seen the work: title, description,
           inline comments, and a PR comment for a script someone
           must run by hand
@@ -66,8 +68,8 @@ Check     every inline comment sits on a line its PR adds
 Publish   on your word: one branch per PR, stacked PRs, comments
 ```
 
-- **One PR per concern.** Each pull request is one commit with one concern, split by kind of change (tidying, schema change, behavior, cleanup), never by architecture layer, except for a part such as a worker or a frontend that must deploy first.
-- **Disclosed test edits.** Before a behavior PR's code is written, its tests are frozen. If the PR changes them afterwards, the final message says so.
+- **One PR per concern, in as many commits as it takes.** The run makes one commit per step (tidying, schema change, behavior, cleanup), each passing its own tests. Once everything is built and reviewed, and the sizes are known, it groups them: one PR for the whole ticket, minus schema migrations, a part that must deploy first, the backend or the frontend where your repository has them reviewed separately, and a different concern that is large or that changes what users or callers already get. You can ask for another grouping before anything is published.
+- **Disclosed test edits.** Before a behavior commit's code is written, its tests are frozen. If the commit changes them afterwards, the final message says so.
 - **Local commits only.** Nothing leaves your machine until you ask for it, and Praxis never merges.
 
 ### Modes
@@ -88,9 +90,9 @@ Everything goes under `.praxis/` in your repository, which Praxis adds to `.git/
 |---|---|
 | `.praxis/config.json` | how to run the repository's tests, and how to prepare a new worktree |
 | `.praxis/taste.md` | this repository's taste: where its standards documents are, and rules you stated for it |
-| `.praxis/<feature>/plan.md` | problem, approach, spikes, requirements, questions, stories, design, review findings; a problem solved outside a run uses only the first five, and only when the work outlasts the conversation |
+| `.praxis/<feature>/plan.md` | problem, approach, spikes, requirements, questions, stories, design, review findings, pull requests; a problem solved outside a run uses only the first five, and only when the work outlasts the conversation |
 | `.praxis/<feature>/spikes/` | the throwaway scripts that test the plan's assumptions |
-| `.praxis/<feature>/prs/` | each PR's change note: what it changes and why, for the reviewer and for whoever writes the pull request |
+| `.praxis/<feature>/prs/` | each commit's change note: what it changes and why, for the reviewer and for whoever writes the pull request |
 | `.praxis/<feature>/pr/` | each PR's title, description, inline comments, and PR comment, once you ask for the pull requests |
 | `.praxis/<feature>/worktree/` | the feature branch |
 
@@ -143,7 +145,7 @@ Start Claude Code or Codex from inside the repository. That way per-directory se
   ```
 
 - **Resume:** open a session in the repository and ask to continue the run. The state lives in `.praxis/<feature>/`.
-- **Changes after the run:** ask for them. Each one goes into the PR it belongs to, and every PR's tests run again.
+- **Changes after the run:** ask for them. Each one goes into the commit it belongs to, and every commit's tests run again.
 - **Pull requests:** ask for them. Someone who has not seen the work writes each PR's text from the commits, the change notes, and the plan (a fresh subagent, when the session made the commits), and you get the folder to read. Then say publish, and whether you want drafts: Praxis pushes one branch per PR, named by the repository's branch convention from its taste or its standards documents, opens the stacked PRs, and posts each one's inline comments and, for a script someone must run by hand, its PR comment. In Claude Code the skill is `/praxis:writing-pull-requests`; in Codex, `$writing-pull-requests`. It works on any commits, not only a run's.
 - **Changes after publishing:** each one is a new commit on the branch of the PR it belongs to. Praxis never rewrites a published branch: no rebase, amend, squash, or force push.
 - **Outside a run:** Praxis's standards and git rules are their own skill, so any task can follow them without the workflow. In Claude Code use `/praxis:applying-taste`; in Codex use `$applying-taste`. An agent can also load it on its own when it designs, writes, tests, or reviews code.
@@ -178,7 +180,7 @@ PR text follows Praxis's voice, except where the repository's PR template and do
 - **One living document.** `plan.md` is the only handoff between steps. The agent rereads its inputs at the start of every step, so compaction or a new session loses nothing.
 - **Scripts check, the model judges.** The bundled `wf` script records where the run is and refuses to move on when a deterministic check fails. Everything that needs judgment is left to the agent.
 - **Tests prove behavior.** Tests are sociable: they use real collaborators, including the project's own database, and mock only third-party services, the network, and the clock. They cover the happy path plus failures with real consequences.
-- **The reviewer judges what landed, not what was intended.** It never sees the plan or the conversation; only the feature review also gets the requirements. Each PR's change note carries the reasons and evidence for its decisions. It reports only four things:
+- **The reviewer judges what landed, not what was intended.** It never sees the plan or the conversation; only the feature review also gets the requirements. Each commit's change note carries the reasons and evidence for its decisions. It reports only four things:
   - behavior that does not match the change note;
   - a failure with real consequences;
   - code that can be deleted;

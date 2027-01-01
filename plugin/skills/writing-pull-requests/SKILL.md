@@ -16,9 +16,11 @@ The reader is a reviewer who knows the codebase but has not seen this change, an
 
 ## Gather
 
-Read the ticket and any notes from the work (a craft run's change notes), the repository's PR template, its title and language conventions (`.praxis/taste.md`, standards documents), and related branches and PRs for the same ticket (`git branch -r --list '*<ticket>*'`). For an open PR, start from its current description: people may have edited it.
+Read the ticket and any notes from the work (a craft run's change notes, one per commit), the repository's PR template, its title and language conventions (`.praxis/taste.md`, standards documents), and related branches and PRs for the same ticket (`git branch -r --list '*<ticket>*'`). For an open PR, start from its current description: people may have edited it.
 
 If a craft run left a plan (`.praxis/<feature>/plan.md`), also read its Problem, Requirements, and Design, for the rules before and after. Take only what this PR does: the plan covers the whole feature, including rejected approaches and other PRs, and the code may have moved past it.
+
+Each PR is a run of neighbouring commits. Take the grouping from the user or from the plan's `## Pull requests`; where neither gives one, group the commits by `applying-taste/references/git.md`, in the folder next to this skill's.
 
 ## Write the description
 

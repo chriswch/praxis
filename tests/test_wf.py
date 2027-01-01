@@ -82,14 +82,14 @@ class Project:
         self.wf("next")
         self.wf("next")
 
-    def pr_file(self, name, title):
+    def note(self, name, title):
         return self.write(f"prs/{name}.md", f"# {title}\n\nWhy and what.\n", root=self.feature_dir)
 
-    def commit_pr(self, name, title, test=None, test_body="exit 0\n", extra=()):
+    def commit(self, name, title, test=None, test_body="exit 0\n", extra=()):
         if test:
             self.write(f"tests/{test}_test.sh", test_body, root=self.worktree)
         self.write("src/app.txt", f"{name}\n", root=self.worktree)
-        return self.wf("pr-done", str(self.pr_file(name, title)), *extra)
+        return self.wf("commit", str(self.note(name, title)), *extra)
 
     def finish_story(self):
         self.wf("next")
@@ -320,36 +320,36 @@ class FreezeTest(WfTestCase):
         self.assertEqual(result.returncode, 1)
 
 
-class PrDoneTest(WfTestCase):
-    def test_pr_done_commits_with_the_pr_title_when_tests_pass(self):
+class CommitTest(WfTestCase):
+    def test_commit_takes_the_change_notes_title_when_tests_pass(self):
         self.p.to_build()
         self.p.write("tests/pay_test.sh", "exit 0\n", root=self.p.worktree)
         self.p.write("src/app.txt", "v2\n", root=self.p.worktree)
 
-        self.p.wf("pr-done", str(self.p.pr_file("01-pay", "Pay by card")))
+        self.p.wf("commit", str(self.p.note("01-pay", "Pay by card")))
 
         self.assertEqual(self.p.git(self.p.worktree, "log", "-1", "--format=%s"), "Pay by card")
         self.assertEqual(self.p.git(self.p.worktree, "status", "--porcelain"), "")
         self.assertEqual(self.p.ran(), ["tests/pay_test.sh"])
         self.assertEqual(self.p.state()["prs"][0]["story"], "Pay by card")
 
-    def test_pr_done_leaves_changes_staged_when_tests_fail(self):
+    def test_commit_leaves_changes_staged_when_tests_fail(self):
         self.p.to_build()
         before = self.p.head()
         self.p.write("tests/pay_test.sh", "exit 1\n", root=self.p.worktree)
 
-        result = self.p.wf("pr-done", str(self.p.pr_file("01-pay", "Pay by card")), check=False)
+        result = self.p.wf("commit", str(self.p.note("01-pay", "Pay by card")), check=False)
 
         self.assertEqual(result.returncode, 1)
         self.assertEqual(self.p.head(), before)
         self.assertIn("tests/pay_test.sh", self.p.git(self.p.worktree, "diff", "--cached", "--name-only"))
         self.assertEqual(self.p.state()["prs"], [])
 
-    def test_pr_done_runs_named_related_tests(self):
+    def test_commit_runs_named_related_tests(self):
         self.p.to_build()
         self.p.write("src/app.txt", "v2\n", root=self.p.worktree)
 
-        self.p.wf("pr-done", str(self.p.pr_file("01-tidy", "Tidy the app")), "tests/app_test.sh")
+        self.p.wf("commit", str(self.p.note("01-tidy", "Tidy the app")), "tests/app_test.sh")
 
         self.assertEqual(self.p.ran(), ["tests/app_test.sh"])
         self.assertEqual(self.p.state()["prs"][0]["extra_tests"], ["tests/app_test.sh"])
@@ -360,40 +360,40 @@ class PrDoneTest(WfTestCase):
         (self.p.worktree / "tests" / "app_test.sh").unlink()
         self.p.write("src/app.txt", "v2\n", root=self.p.worktree)
 
-        result = self.p.wf("pr-done", str(self.p.pr_file("01-drop", "Drop the old test")), check=False)
+        result = self.p.wf("commit", str(self.p.note("01-drop", "Drop the old test")), check=False)
 
         self.assertEqual(result.returncode, 1)
         self.assertEqual(self.p.head(), before)
         self.assertEqual(self.p.ran(), [])
 
-    def test_pr_done_uses_the_current_test_command(self):
+    def test_commit_uses_the_current_test_command(self):
         self.p.to_build()
         self.p.write("tests/pay_test.sh", "exit 0\n", root=self.p.worktree)
-        self.p.wf("pr-done", str(self.p.pr_file("01-pay", "Pay by card")))
+        self.p.wf("commit", str(self.p.note("01-pay", "Pay by card")))
         self.p.config(test_cmd='echo new {files} >> "$TEST_LOG"')
         self.p.write("tests/pay_test.sh", "exit 0 # v2\n", root=self.p.worktree)
 
-        self.p.wf("pr-done", str(self.p.pr_file("02-pay", "Pay again")))
+        self.p.wf("commit", str(self.p.note("02-pay", "Pay again")))
 
         self.assertEqual(self.p.ran()[-1], "new tests/pay_test.sh")
 
-    def test_pr_done_refuses_a_pr_file_outside_the_prs_folder(self):
+    def test_commit_refuses_a_change_note_outside_the_prs_folder(self):
         self.p.to_build()
         self.p.write("tests/pay_test.sh", "exit 0\n", root=self.p.worktree)
         inside = self.p.write("prs/01-pay.md", "# Pay by card\n", root=self.p.worktree)
 
-        result = self.p.wf("pr-done", str(inside), check=False)
+        result = self.p.wf("commit", str(inside), check=False)
 
         self.assertEqual(result.returncode, 1)
         self.assertIn(str(self.p.feature_dir / "prs"), result.stderr)
         self.assertEqual(self.p.git(self.p.worktree, "diff", "--cached", "--name-only"), "")
 
-    def test_pr_done_binds_the_freeze_snapshot_to_its_pr(self):
+    def test_commit_binds_the_freeze_snapshot_to_itself(self):
         self.p.to_build()
         self.p.write("tests/pay_test.sh", "exit 0\n", root=self.p.worktree)
         self.p.wf("freeze")
 
-        self.p.wf("pr-done", str(self.p.pr_file("01-pay", "Pay by card")))
+        self.p.wf("commit", str(self.p.note("01-pay", "Pay by card")))
 
         state = self.p.state()
         self.assertEqual(list(state["prs"][0]["frozen"]), ["tests/pay_test.sh"])
@@ -406,7 +406,7 @@ class StoryOrderTest(WfTestCase):
         self.p.plan(stories="### Own shop only\n\n### Refund\n")
 
         self.assertIn("story: 1/2 Own shop only", self.p.wf("status").stdout)
-        self.p.commit_pr("01-own", "Own shop only", test="own")
+        self.p.commit("01-own", "Own shop only", test="own")
 
         self.assertEqual(self.p.state()["prs"][0]["story"], "Own shop only")
 
@@ -416,7 +416,7 @@ class StoryOrderTest(WfTestCase):
         self.p.wf("freeze")
         self.p.plan(stories="### Own shop only\n\n### Refund\n")
 
-        self.p.commit_pr("01-refund", "Refund")
+        self.p.commit("01-refund", "Refund")
 
         self.assertEqual(self.p.state()["prs"][0]["story"], "Refund")
 
@@ -433,18 +433,18 @@ class ModeAndPathTest(WfTestCase):
         self.p.wf("mode", "auto")
         self.assertNotIn("PAUSE", self.p.wf("next").stdout)
 
-    def test_next_refuses_to_leave_build_before_the_story_has_a_pr(self):
+    def test_next_refuses_to_leave_build_before_the_story_has_a_commit(self):
         self.p.to_build()
 
         result = self.p.wf("next", check=False)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("pr-done", result.stderr)
+        self.assertIn("wf commit", result.stderr)
         self.assertEqual(self.p.state()["step"], "build")
 
     def test_step_mode_does_not_pause_when_the_run_finishes(self):
         self.p.to_build()
-        self.p.commit_pr("01-pay", "Pay by card", test="pay")
+        self.p.commit("01-pay", "Pay by card", test="pay")
         self.p.finish_story()
         self.p.wf("review")
         self.p.wf("mode", "step")
@@ -475,7 +475,7 @@ class ReviewTest(WfTestCase):
     def setUp(self):
         super().setUp()
         self.p.to_build(stories="### Pay by card\n\n### Refund\n")
-        self.p.commit_pr("01-pay", "Pay by card", test="pay")
+        self.p.commit("01-pay", "Pay by card", test="pay")
         self.p.wf("next")
 
     def test_brief_lists_the_worktree_range_change_notes_and_rule_files_in_priority_order(self):
@@ -507,10 +507,10 @@ class ReviewTest(WfTestCase):
         for path in (*references, pr_rules):
             self.assertNotIn(str(path), brief)
 
-    def test_story_range_holds_only_this_storys_prs(self):
+    def test_story_range_holds_only_this_storys_commits(self):
         self.p.wf("review")
         self.p.wf("next")
-        self.p.commit_pr("02-refund", "Refund", test="refund")
+        self.p.commit("02-refund", "Refund", test="refund")
         self.p.wf("next")
         start = self.p.git(self.p.worktree, "rev-parse", "HEAD~1")
 
@@ -532,7 +532,7 @@ class ReviewTest(WfTestCase):
     def test_feature_brief_covers_the_whole_branch_and_adds_the_requirements(self):
         self.p.wf("review")
         self.p.wf("next")
-        self.p.commit_pr("02-refund", "Refund", test="refund")
+        self.p.commit("02-refund", "Refund", test="refund")
         self.p.finish_story()
         plan = self.p.feature_dir / "plan.md"
         plan.write_text(plan.read_text().replace("## Requirements\n", "## Requirements\n- Refunds return the full amount.\n"))
@@ -549,9 +549,9 @@ class GateTest(WfTestCase):
     def setUp(self):
         super().setUp()
         self.p.to_build(stories="### Pay by card\n\n### Refund\n")
-        self.p.commit_pr("01-pay", "Pay by card", test="pay")
+        self.p.commit("01-pay", "Pay by card", test="pay")
         self.pay = self.p.head()
-        self.p.commit_pr("02-tidy", "Tidy the app", extra=("tests/app_test.sh",))
+        self.p.commit("02-tidy", "Tidy the app", extra=("tests/app_test.sh",))
 
     def fixup(self, target, path, text):
         self.p.write(path, text, root=self.p.worktree)
@@ -567,7 +567,7 @@ class GateTest(WfTestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("wf review", result.stderr)
 
-    def test_gate_passes_when_every_commit_maps_to_a_green_pr_and_marks_the_story_done(self):
+    def test_gate_passes_when_every_commit_is_registered_and_green_and_marks_the_story_done(self):
         self.p.wf("next")
         self.p.wf("review")
         open(self.p.log, "w").close()
@@ -588,7 +588,7 @@ class GateTest(WfTestCase):
 
         self.assertEqual(self.p.ran(), ["tests/card_test.sh tests/pay_test.sh", "tests/app_test.sh"])
 
-    def test_gate_names_a_commit_that_matches_no_pr(self):
+    def test_gate_names_a_commit_that_is_not_registered(self):
         self.p.wf("next")
         self.p.wf("review")
         self.p.write("src/app.txt", "stray\n", root=self.p.worktree)
@@ -635,7 +635,7 @@ class GateTest(WfTestCase):
         )
         hook.chmod(0o755)
         self.p.git(self.p.main, "config", "core.hooksPath", str(hooks))
-        self.p.commit_pr("03-refund", "Refund", test="refund")
+        self.p.commit("03-refund", "Refund", test="refund")
         refund = self.p.head()
         self.p.wf("next")
         self.p.wf("review")
@@ -672,16 +672,16 @@ class GateTest(WfTestCase):
 
 
 class DoneTest(WfTestCase):
-    def test_done_reports_tests_changed_after_freeze_but_not_tests_a_later_pr_edits(self):
+    def test_done_reports_tests_changed_after_freeze_but_not_tests_a_later_commit_edits(self):
         self.p.to_build()
         self.p.write("tests/pay_test.sh", "exit 0\n", root=self.p.worktree)
         self.p.wf("freeze")
-        self.p.commit_pr("01-pay", "Pay by card")
+        self.p.commit("01-pay", "Pay by card")
         self.p.write("tests/refund_test.sh", "exit 0\n", root=self.p.worktree)
         self.p.wf("freeze")
         self.p.write("tests/refund_test.sh", "exit 0 # loosened\n", root=self.p.worktree)
         self.p.write("tests/pay_test.sh", "exit 0 # extended\n", root=self.p.worktree)
-        self.p.commit_pr("02-refund", "Refund")
+        self.p.commit("02-refund", "Refund")
         self.p.finish_story()
         self.p.wf("review")
 
@@ -699,11 +699,16 @@ class AfterDoneTest(WfTestCase):
         self.p.git(self.p.worktree, "commit", "-q", "--no-verify", "--fixup", self.p.head())
         self.p.git(self.p.worktree, "rebase", "-q", "--autosquash", self.p.state()["base"]["sha"])
 
+    def step(self, name, title, path):
+        self.p.write(f"tests/{name}_test.sh", "exit 0\n", root=self.p.worktree)
+        self.p.write(path, f"{name}\n", root=self.p.worktree)
+        self.p.wf("commit", str(self.p.note(name, title)))
+
     def test_next_after_the_run_finished_reruns_the_gate_and_the_freeze_report(self):
         self.p.to_build()
         self.p.write("tests/pay_test.sh", "exit 0\n", root=self.p.worktree)
         self.p.wf("freeze")
-        self.p.commit_pr("01-pay", "Pay by card")
+        self.p.commit("01-pay", "Pay by card")
         self.p.finish_story()
         self.p.wf("review")
         self.p.wf("next")
@@ -717,6 +722,26 @@ class AfterDoneTest(WfTestCase):
         out = self.p.wf("next").stdout
         self.assertIn("step: done", out)
         self.assertIn("changed_after_freeze: 01-pay.md tests/pay_test.sh", out)
+
+    def test_next_after_the_run_finished_accepts_reordered_commits_and_tests_each_one(self):
+        self.p.to_build(stories="### Open\n\n### Report\n")
+        self.step("01-open-api", "Open API", "backend/open.txt")
+        self.step("02-open-page", "Open page", "frontend/open.txt")
+        self.p.finish_story()
+        self.step("03-report-api", "Report API", "backend/report.txt")
+        self.p.finish_story()
+        self.p.wf("review")
+        self.p.wf("next")
+        base = self.p.state()["base"]["sha"]
+        open_api, open_page, report_api = self.p.git(self.p.worktree, "rev-list", "--reverse", f"{base}..feat").split()
+        self.p.git(self.p.worktree, "reset", "-q", "--hard", open_api)
+        self.p.git(self.p.worktree, "cherry-pick", report_api, open_page)
+        open(self.p.log, "w").close()
+
+        out = self.p.wf("next").stdout
+
+        self.assertIn("step: done", out)
+        self.assertEqual(self.p.ran(), ["tests/01-open-api_test.sh", "tests/03-report-api_test.sh", "tests/02-open-page_test.sh"])
 
 
 if __name__ == "__main__":

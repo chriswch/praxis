@@ -162,7 +162,7 @@ def start_next_story(feature, state):
 
 def follow_plan(feature, state):
     current = current_story(state)
-    if state["step"] != "build" or state["pending_freeze"] or any(pr["story"] == current["title"] for pr in state["prs"]):
+    if state["step"] != "build" or state["pending_freeze"] or any(entry["story"] == current["title"] for entry in state["prs"]):
         return
     current["title"] = next_unfinished_title(feature, state) or current["title"]
 
@@ -171,53 +171,54 @@ def rounds_holder(state):
     return (current_story(state), "rounds") if state["step"] == "review" else (state, "feature_rounds")
 
 
-def pr_commits(feature, state):
-    prs = state["prs"]
-    commits = git("rev-list", "--reverse", f"{state['base']['sha']}..{feature.name}", cwd=feature.worktree).split()
-    for index, sha in enumerate(commits):
+def registered_commits(feature, state):
+    left = list(state["prs"])
+    pairs = []
+    for sha in git("rev-list", "--reverse", f"{state['base']['sha']}..{feature.name}", cwd=feature.worktree).split():
         subject = git("log", "-1", "--format=%s", sha, cwd=feature.worktree)
-        if index >= len(prs):
-            raise WfError(f"commit {sha[:12]} '{subject}' belongs to no registered PR: fold it into its PR as a fixup and autosquash, or remove it")
-        if subject != prs[index]["title"]:
-            raise WfError(f"commit {sha[:12]} '{subject}' should be PR {index + 1} '{prs[index]['title']}': restore that subject, or fold fixups with autosquash")
-    if len(commits) < len(prs):
-        raise WfError(f"{len(prs) - len(commits)} registered PR(s) have no commit on {feature.name}")
-    return list(zip(commits, prs))
+        entry = next((entry for entry in left if entry["title"] == subject), None)
+        if entry is None:
+            raise WfError(f"commit {sha[:12]} '{subject}' was not made by wf commit: restore its subject, fold it as a fixup into the commit it belongs to and autosquash, or remove it")
+        left.remove(entry)
+        pairs.append((sha, entry))
+    if left:
+        raise WfError(f"{feature.name} no longer holds: {', '.join(entry['title'] for entry in left)}")
+    return pairs
 
 
 def scope_pairs(feature, state):
-    pairs = pr_commits(feature, state)
+    pairs = registered_commits(feature, state)
     if state["step"] == "review":
         title = current_story(state)["title"]
-        pairs = [(sha, pr) for sha, pr in pairs if pr["story"] == title]
+        pairs = [(sha, entry) for sha, entry in pairs if entry["story"] == title]
     return pairs
 
 
 def gate(feature, state):
     if status_lines(feature.worktree):
-        raise WfError("the worktree has uncommitted changes: fold them into PR commits or remove them")
+        raise WfError("the worktree has uncommitted changes: fold them into the commits they belong to or remove them")
     pairs = scope_pairs(feature, state)
     config = load_config(feature.main)
     try:
-        for sha, pr in pairs:
+        for sha, entry in pairs:
             git("checkout", "-q", "-f", sha, cwd=feature.worktree)
             changed = git("diff-tree", "--no-commit-id", "--name-only", "-r", "-z", sha, cwd=feature.worktree).split("\0")
-            tests = test_scope(changed, pr["extra_tests"], config, feature.worktree)
+            tests = test_scope(changed, entry["extra_tests"], config, feature.worktree)
             if not tests:
-                raise WfError(f"commit {sha[:12]} '{pr['title']}' has no test to run")
+                raise WfError(f"commit {sha[:12]} '{entry['title']}' has no test to run")
             if not run_tests(config, tests, feature.worktree):
-                raise WfError(f"tests fail at commit {sha[:12]} '{pr['title']}'")
+                raise WfError(f"tests fail at commit {sha[:12]} '{entry['title']}'")
     finally:
         git("checkout", "-q", "-f", feature.name, cwd=feature.worktree)
 
 
 def freeze_report(feature, state):
     lines = []
-    for sha, pr in pr_commits(feature, state):
-        for path, blob in sorted(pr["frozen"].items()):
+    for sha, entry in registered_commits(feature, state):
+        for path, blob in sorted(entry["frozen"].items()):
             now = subprocess.run(["git", "rev-parse", "-q", "--verify", f"{sha}:{path}"], cwd=feature.worktree, capture_output=True, text=True)
             if now.stdout.strip() != blob:
-                lines.append(f"changed_after_freeze: {Path(pr['file']).name} {path}")
+                lines.append(f"changed_after_freeze: {Path(entry['file']).name} {path}")
     return lines or ["changed_after_freeze: none"]
 
 
@@ -241,7 +242,7 @@ def require_step(state, step, command):
         raise WfError(f"{command} runs during {step}; the run is at {state['step']}")
 
 
-def pr_title(path):
+def note_title(path):
     try:
         first = path.read_text(encoding="utf-8").split("\n", 1)[0]
     except FileNotFoundError:
@@ -374,8 +375,8 @@ def cmd_next(feature, args):
     elif step == "build":
         follow_plan(feature, state)
         title = current_story(state)["title"]
-        if not any(pr["story"] == title for pr in state["prs"]):
-            raise WfError(f"story '{title}' has no PR yet: commit one with wf pr-done before moving on")
+        if not any(entry["story"] == title for entry in state["prs"]):
+            raise WfError(f"story '{title}' has no commit yet: make one with wf commit before moving on")
         state["step"] = "review"
     elif step in ("review", "feature"):
         holder, key = rounds_holder(state)
@@ -421,16 +422,16 @@ def cmd_freeze(feature, args):
         print(f"frozen: {path}")
 
 
-def cmd_pr_done(feature, args):
+def cmd_commit(feature, args):
     state = feature.load()
-    require_step(state, "build", "pr-done")
+    require_step(state, "build", "commit")
     follow_plan(feature, state)
-    pr_file = Path(args.pr_file).resolve()
-    if pr_file.parent != feature.prs.resolve():
+    note = Path(args.note).resolve()
+    if note.parent != feature.prs.resolve():
         raise WfError(f"change notes live in {feature.prs}, next to plan.md and outside the worktree")
-    title = pr_title(pr_file)
-    if any(pr["file"] == str(pr_file) for pr in state["prs"]):
-        raise WfError(f"{pr_file} is already registered")
+    title = note_title(note)
+    if any(entry["file"] == str(note) for entry in state["prs"]):
+        raise WfError(f"{note} already has its commit")
     extra = [worktree_path(feature, arg) for arg in args.tests]
     config = load_config(feature.main)
     git("add", "-A", cwd=feature.worktree)
@@ -443,7 +444,7 @@ def cmd_pr_done(feature, args):
     git("commit", "-q", "-m", title, cwd=feature.worktree)
     subject = git("log", "-1", "--format=%s", cwd=feature.worktree)
     state["prs"].append({
-        "file": str(pr_file),
+        "file": str(note),
         "title": subject,
         "story": current_story(state)["title"],
         "extra_tests": extra,
@@ -463,7 +464,7 @@ def cmd_review(feature, args):
         raise WfError(f"round {holder[key] + 1} refused: at most {MAX_ROUNDS} review rounds per scope")
     pairs = scope_pairs(feature, state)
     if not pairs:
-        raise WfError("no registered PR to review")
+        raise WfError("no commit to review")
     start = git("rev-parse", f"{pairs[0][0]}^", cwd=feature.worktree)
     requirements = ""
     if state["step"] == "feature":
@@ -472,7 +473,7 @@ def cmd_review(feature, args):
     brief = string.Template(BRIEF.read_text(encoding="utf-8")).substitute(
         worktree=feature.worktree,
         range=f"{start}..{pairs[-1][0]}",
-        prs="\n".join(f"- {pr['file']}" for _, pr in pairs),
+        notes="\n".join(f"- {entry['file']}" for _, entry in pairs),
         requirements=requirements,
         rules="\n".join(f"{number}. {path}" for number, path in enumerate(rules, 1)) or "(none)",
     )
@@ -486,7 +487,7 @@ COMMANDS = {
     "mode": cmd_mode,
     "next": cmd_next,
     "freeze": cmd_freeze,
-    "pr-done": cmd_pr_done,
+    "commit": cmd_commit,
     "review": cmd_review,
 }
 
@@ -502,9 +503,9 @@ def main(argv=None):
     mode.add_argument("mode", choices=["auto", "step"])
     commands.add_parser("next", help="check the current step and move on")
     commands.add_parser("freeze", help="snapshot the changed tests before implementing")
-    pr_done = commands.add_parser("pr-done", help="run the PR's tests and commit it when green")
-    pr_done.add_argument("pr_file")
-    pr_done.add_argument("tests", nargs="*", help="existing tests that cover the changed code")
+    commit = commands.add_parser("commit", help="run the change's tests and commit it when green")
+    commit.add_argument("note", help="the commit's change note; its title becomes the commit message")
+    commit.add_argument("tests", nargs="*", help="existing tests that cover the changed code")
     commands.add_parser("review", help="count a review round and print the reviewer brief")
     args = parser.parse_args(argv)
     try:
